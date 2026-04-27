@@ -1,0 +1,84 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+
+enum MessageKind {
+  USER_INPUT
+  GUIDANCE
+  CLARIFYING
+  SAFE_REFERRAL
+}
+
+model Session {
+  id                  String         @id @default(cuid())
+  sessionToken        String         @unique
+  onboardingCompleted Boolean        @default(false)
+  children            Child[]
+  conversations       Conversation[]
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+}
+
+model Child {
+  id                String         @id @default(cuid())
+  sessionId         String
+  name              String?
+  age               Int?
+  avatar            String
+  personalityTraits String?
+  session           Session        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  conversations     Conversation[]
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  @@index([sessionId])
+}
+
+model Conversation {
+  id        String    @id @default(cuid())
+  sessionId String
+  childId   String?
+  title     String
+  session   Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  child     Child?    @relation(fields: [childId], references: [id], onDelete: SetNull)
+  messages  Message[]
+  tags      TopicTag[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([sessionId, updatedAt])
+  @@index([childId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  role           MessageRole
+  kind           MessageKind
+  content        String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model TopicTag {
+  id             String       @id @default(cuid())
+  conversationId String
+  name           String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+
+  @@unique([conversationId, name])
+  @@index([name])
+}
